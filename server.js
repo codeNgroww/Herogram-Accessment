@@ -17,11 +17,16 @@ app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
+// Serve frontend static files
+app.use(express.static(path.join(__dirname, 'frontend')));
+
 // Routes
 app.use('/api/auth', authRoutes);
+// Titles routes
 app.use('/api/titles', titleRoutes);
 app.use('/api/paintings', paintingRoutes);
 app.use('/api/references', referenceRoutes);
+app.use('/api/images', imageRoutes);
 
 // Config endpoint to provide server information to frontend
 app.get('/api/config', (req, res) => {
@@ -33,7 +38,12 @@ app.get('/api/config', (req, res) => {
 
 // Root route
 app.get('/', (req, res) => {
-  res.json({ message: 'AI Image Generator API' });
+  res.sendFile(path.join(__dirname, 'frontend', 'index.html'));
+});
+
+// Catch-all route for React Router
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, 'frontend', 'index.html'));
 });
 
 // Initialize database and start server

@@ -59,6 +59,7 @@ async function initializeDatabase() {
         title_id INT NOT NULL,
         summary TEXT NOT NULL,
         full_prompt TEXT NOT NULL,
+        painting_id INT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (title_id) REFERENCES titles(id) ON DELETE CASCADE
       )
@@ -72,7 +73,7 @@ async function initializeDatabase() {
         idea_id INT NOT NULL,
         image_url VARCHAR(255),
         image_data LONGTEXT,
-        status ENUM('pending', 'processing', 'completed', 'failed') DEFAULT 'pending',
+        status ENUM('creating_prompt', 'prompt_created', 'creating_image', 'completed', 'failed') DEFAULT 'creating_prompt',
         error_message VARCHAR(255),
         used_reference_ids TEXT DEFAULT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

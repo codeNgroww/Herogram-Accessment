@@ -73,15 +73,28 @@ async function generatePaintings(req, res) {
       newIdeas.push(idea);
       
       // Create painting entry in processing state
-      const paintingParams = [titleId, idea.id, 'pending'];
+      const paintingParams = [titleId, idea.id, 'creating_prompt'];
       if (paintingParams.some(p => p === undefined)) {
         console.error('Attempted to execute query with undefined parameter:', { paintingParams });
         return res.status(500).json({ error: 'Internal server error: Invalid query parameter detected' });
       }
       
-      await pool.execute(
+      const [paintingResult] = await pool.execute(
         'INSERT INTO paintings (title_id, idea_id, status) VALUES (?, ?, ?)',
         paintingParams
+      );
+      
+      // Update idea with painting_id for reference
+      const paintingId = paintingResult.insertId;
+      await pool.execute(
+        'UPDATE ideas SET painting_id = ? WHERE id = ?',
+        [paintingId, idea.id]
+      );
+      
+      // Update painting status to prompt_created
+      await pool.execute(
+        'UPDATE paintings SET status = ? WHERE id = ?',
+        ['prompt_created', paintingId]
       );
     }
     
@@ -90,12 +103,33 @@ async function generatePaintings(req, res) {
       const pendingIdeas = [...newIdeas];
       const activePromises = [];
       
-      const startNextIdea = () => {
+      const startNextIdea = async () => {
         if (pendingIdeas.length === 0) return;
         
         const idea = pendingIdeas.shift();
+        
+        // Update status to creating_image
+        await pool.execute(
+          'UPDATE paintings SET status = ? WHERE idea_id = ?',
+          ['creating_image', idea.id]
+        );
+        
         const promise = openAIService.generateImage(idea.id, idea.fullPrompt, references)
-          .catch(error => console.error(`Error generating image for idea ${idea.id}:`, error))
+          .then(async (result) => {
+            // Update status to completed
+            await pool.execute(
+              'UPDATE paintings SET status = ?, image_url = ?, image_data = ? WHERE idea_id = ?',
+              ['completed', result.imageUrl, result.imageData, idea.id]
+            );
+          })
+          .catch(async (error) => {
+            console.error(`Error generating image for idea ${idea.id}:`, error);
+            // Update status to failed
+            await pool.execute(
+              'UPDATE paintings SET status = ?, error_message = ? WHERE idea_id = ?',
+              ['failed', error.message, idea.id]
+            );
+          })
           .finally(() => {
             // When one finishes, start another if available
             const index = activePromises.indexOf(promise);
@@ -109,7 +143,7 @@ async function generatePaintings(req, res) {
       // Start initial batch
       const initialBatch = Math.min(MAX_PARALLEL, pendingIdeas.length);
       for (let i = 0; i < initialBatch; i++) {
-        startNextIdea();
+        startNextIdea().catch(error => console.error('Error starting next idea:', error));
       }
     };
     

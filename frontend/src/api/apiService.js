@@ -131,16 +131,20 @@ export const deleteReference = async (id) => {
   return apiInstance.delete(`/references/${id}`);
 };
 
-// Painting endpoints (renamed from Thumbnail)
-export const generateThumbnails = async (titleId, quantity = 5) => {
+// Painting endpoints
+export const generatePaintings = async (titleId, quantity = 5) => {
   const apiInstance = await ensureAPI();
   return apiInstance.post('/paintings/generate', { titleId, quantity });
 };
 
-export const getThumbnails = async (titleId) => {
+export const getPaintings = async (titleId) => {
   const apiInstance = await ensureAPI();
   return apiInstance.get(`/paintings/${titleId}`);
 };
+
+// Legacy function names for backward compatibility
+export const generateThumbnails = generatePaintings;
+export const getThumbnails = getPaintings;
 
 // Initialize API when this module is imported
 initAPI();
